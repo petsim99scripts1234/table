@@ -9,6 +9,8 @@ TOKEN = os.environ.get("DISCORD_BOT_TOKEN")
 PORT = int(os.environ.get("PORT", 10000))
 
 intents = discord.Intents.default()
+intents.message_content = True
+
 bot = commands.Bot(command_prefix="!", intents=intents)
 
 settings = {}
@@ -22,7 +24,7 @@ class TimeModal(discord.ui.Modal, title="Notification Settings"):
         max_length=2
     )
 
-    async def on_submit(self, interaction):
+    async def on_submit(self, interaction: discord.Interaction):
         try:
             minutes = int(self.minutes.value)
             if not 1 <= minutes <= 60:
@@ -36,8 +38,7 @@ class TimeModal(discord.ui.Modal, title="Notification Settings"):
 
         settings[interaction.channel_id] = {
             "minutes": minutes,
-            "next": asyncio.get_running_loop().time()
-                     + minutes * 60
+            "next": asyncio.get_running_loop().time() + minutes * 60
         }
 
         await interaction.response.send_message(
@@ -48,11 +49,18 @@ class TimeModal(discord.ui.Modal, title="Notification Settings"):
 
 
 class NotificationView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
     @discord.ui.button(
         label="Every snap",
         style=discord.ButtonStyle.primary
     )
-    async def every_snap(self, interaction, button):
+    async def every_snap(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button
+    ):
         await interaction.response.send_message(
             "Great! Every snap notifications selected!"
         )
@@ -61,23 +69,24 @@ class NotificationView(discord.ui.View):
         label="Set time",
         style=discord.ButtonStyle.success
     )
-    async def set_time(self, interaction, button):
+    async def set_time(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button
+    ):
         await interaction.response.send_modal(TimeModal())
 
 
-@bot.tree.command(
-    name="setup",
-    description="Set up Snap Booster notifications"
-)
-async def setup(interaction: discord.Interaction):
-    await interaction.response.send_message("Webhook saved!")
+@bot.command(name="setup")
+async def setup(ctx):
+    await ctx.send("Webhook saved!")
 
-    await interaction.followup.send(
+    await ctx.send(
         "Hi! I'm here to inform you about the process!\n"
         "Let's just set up your notification real quick."
     )
 
-    await interaction.followup.send(
+    await ctx.send(
         "When do you want to be notified?",
         view=NotificationView()
     )
@@ -107,7 +116,9 @@ async def notification_loop():
 
 
 async def health(request):
-    return web.json_response({"status": "Snap Booster is running"})
+    return web.json_response({
+        "status": "Snap Booster is running"
+    })
 
 
 async def main():
@@ -125,6 +136,7 @@ async def main():
     await site.start()
 
     asyncio.create_task(notification_loop())
+
     await bot.start(TOKEN)
 
 
